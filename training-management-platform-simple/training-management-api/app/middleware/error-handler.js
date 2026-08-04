@@ -5,6 +5,7 @@ module.exports = (error, req, res, next) => {
     let code = error.code || "INTERNAL_SERVER_ERROR";
     let message = error.message || "Unexpected error.";
     let details = error.details || [];
+
     if (error.name === "SequelizeValidationError") {
         status = 400;
         code = "VALIDATION_ERROR";
