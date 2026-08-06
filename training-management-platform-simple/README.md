@@ -17,3 +17,34 @@ npm.cmd run dev
 Routes are declared in `training-management-api/app/configs/route.config.json`. The loader dynamically creates each controller once, resolves named middleware, binds controller methods, and registers all endpoints. Database schema changes use migrations only; `sequelize.sync()` is not used.
 
 Available APIs are `/api/v1/health`, Department CRUD/restore/student-list routes, and Student CRUD/restore routes. Collection endpoints accept `page` and `pageSize`.
+
+## Logging
+
+The API uses one shared Winston console logger. Set `LOG_LEVEL=debug` locally and `LOG_LEVEL=info` in production. Winston's priority order is `error`, `warn`, `info`, `http`, `verbose`, `debug`, `silly`; the configured level is a cutoff. For example, `info` includes error, warn, and info, while `debug` additionally includes http, verbose, and debug.
+
+The request middleware logs receipt and completion with a request ID, method, URL, status, and duration. It accepts `X-Request-Id` or generates one and returns it in the response header. Services log meaningful create, update, delete, restore, and rejected business operations. The global error handler logs final request failures. Passwords, authorization headers, cookies, complete bodies, SQL, and personal email values are not logged.
+
+Development output is readable and colorized. Production output is JSON so Docker, Kubernetes, CloudWatch, Azure Monitor, ELK, Datadog, or Grafana Loki can collect console logs. File transports are intentionally not configured.
+
+### Verify logging
+
+```powershell
+npm.cmd run install:all
+npm.cmd run dev
+Invoke-RestMethod http://localhost:3000/api/v1/departments
+Invoke-RestMethod http://localhost:3000/api/v1/departments/not-a-uuid
+```
+
+A successful list produces `HTTP request received`, debug listing details when enabled, and `HTTP request completed`. Create/update/delete operations add an info business-event log. Invalid requests and expected conflicts use warn; unexpected failures use error.
+
+Troubleshooting:
+
+- `Cannot find module 'winston'`: run `npm.cmd install winston --prefix training-management-api`.
+- Missing debug messages: set `LOG_LEVEL=debug` and restart Nodemon.
+- Duplicate messages: keep ownership separated between HTTP middleware, services, and the global error handler.
+- Missing request IDs: ensure `requestLogger` is registered before centralized routes.
+- Requests hanging: every middleware must call `next()` or send a response.
+- Unlogged errors: the global error handler must remain last.
+- Bad logger import: API files import from `app/configs/logger.js`; the data-model never imports the API logger.
+- Undefined database export: the current data-model exports `sequelize`; reinstall the API's local package after changing data-model exports.
+- Wrong environment values: keep `.env` at the project root and start through the root npm scripts.

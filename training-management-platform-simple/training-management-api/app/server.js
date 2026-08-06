@@ -1,26 +1,52 @@
-const path = require("path");
-require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 const { sequelize } = require("@training/training-management-data-model-simple");
 const app = require("./app");
+const logger = require("./configs/logger");
 const port = Number(process.env.PORT || 3000);
+
 const start = async () => {
     try {
         await sequelize.authenticate();
-        const server = app.listen(port, () =>
-            console.log(`API listening on http://localhost:${port}`)
-        );
-        const shutdown = () =>
-            server.close(async () => {
-                await sequelize.close();
-                process.exit(0);
+
+        logger.info("Database connection established");
+
+        const server = app.listen(port, () => {
+            logger.info("HTTP server started", {
+                port,
+                environment: process.env.NODE_ENV ?? "development"
             });
-        process.once("SIGINT", shutdown);
-        process.once("SIGTERM", shutdown);
+        });
+
+        let isShuttingDown = false;
+        const shutdown = async (signal) => {
+            if (isShuttingDown) return;
+            isShuttingDown = true;
+
+            logger.info("Shutdown signal received", { signal });
+
+            try {
+                await new Promise((resolve, reject) => {
+                    server.close((error) => (error ? reject(error) : resolve()));
+                });
+                logger.info("HTTP server closed");
+
+                await sequelize.close();
+                logger.info("Database connection closed");
+                logger.info("Application shutdown completed");
+            } catch (error) {
+                logger.error("Application shutdown failed", { error, signal });
+                process.exitCode = 1;
+            }
+        };
+
+        process.once("SIGINT", () => shutdown("SIGINT"));
+        process.once("SIGTERM", () => shutdown("SIGTERM"));
+
         return server;
     } catch (error) {
-        console.error("Startup failed:", error.message);
+        logger.error("Application startup failed", { error });
         process.exitCode = 1;
         return null;
     }
 };
+
 module.exports = { start };

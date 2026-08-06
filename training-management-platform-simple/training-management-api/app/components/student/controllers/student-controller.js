@@ -4,10 +4,13 @@ class StudentController {
     constructor() {
         this.service = new StudentService();
     }
+    context(req) {
+        return { requestId: req.requestId };
+    }
     async getStudents(req, res, next) {
         try {
             if (req.query.departmentId) validateUuid(req.query.departmentId, "departmentId");
-            return res.json(await this.service.list(req.query));
+            return res.json(await this.service.list(req.query, this.context(req)));
         } catch (error) {
             return next(error);
         }
@@ -15,7 +18,7 @@ class StudentController {
     async getStudent(req, res, next) {
         try {
             validateUuid(req.params.studentId, "studentId");
-            return res.json(await this.service.get(req.params.studentId));
+            return res.json(await this.service.get(req.params.studentId, this.context(req)));
         } catch (error) {
             return next(error);
         }
@@ -23,7 +26,7 @@ class StudentController {
     async createStudent(req, res, next) {
         try {
             validateStudent(req.body);
-            return res.status(201).json(await this.service.create(req.body));
+            return res.status(201).json(await this.service.create(req.body, this.context(req)));
         } catch (error) {
             return next(error);
         }
@@ -32,7 +35,9 @@ class StudentController {
         try {
             validateUuid(req.params.studentId, "studentId");
             validateStudent(req.body, true);
-            return res.json(await this.service.update(req.params.studentId, req.body));
+            return res.json(
+                await this.service.update(req.params.studentId, req.body, this.context(req))
+            );
         } catch (error) {
             return next(error);
         }
@@ -40,7 +45,7 @@ class StudentController {
     async deleteStudent(req, res, next) {
         try {
             validateUuid(req.params.studentId, "studentId");
-            await this.service.delete(req.params.studentId);
+            await this.service.delete(req.params.studentId, this.context(req));
             return res.status(204).send();
         } catch (error) {
             return next(error);
@@ -49,7 +54,7 @@ class StudentController {
     async restoreStudent(req, res, next) {
         try {
             validateUuid(req.params.studentId, "studentId");
-            return res.json(await this.service.restore(req.params.studentId));
+            return res.json(await this.service.restore(req.params.studentId, this.context(req)));
         } catch (error) {
             return next(error);
         }

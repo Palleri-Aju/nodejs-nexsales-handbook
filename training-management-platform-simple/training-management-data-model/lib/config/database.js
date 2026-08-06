@@ -1,5 +1,7 @@
 const path = require("path");
-require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
+if (!process.env.DB_HOST) {
+    require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
+}
 const config = {
     username: process.env.DB_USERNAME,
     password: process.env.DB_PASSWORD,

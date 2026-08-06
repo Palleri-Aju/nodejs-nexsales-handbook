@@ -4,9 +4,12 @@ class DepartmentController {
     constructor() {
         this.service = new DepartmentService();
     }
+    context(req) {
+        return { requestId: req.requestId };
+    }
     async getDepartments(req, res, next) {
         try {
-            return res.json(await this.service.list(req.query));
+            return res.json(await this.service.list(req.query, this.context(req)));
         } catch (error) {
             return next(error);
         }
@@ -14,7 +17,7 @@ class DepartmentController {
     async getDepartment(req, res, next) {
         try {
             validateUuid(req.params.departmentId, "departmentId");
-            return res.json(await this.service.get(req.params.departmentId));
+            return res.json(await this.service.get(req.params.departmentId, this.context(req)));
         } catch (error) {
             return next(error);
         }
@@ -22,7 +25,9 @@ class DepartmentController {
     async getStudents(req, res, next) {
         try {
             validateUuid(req.params.departmentId, "departmentId");
-            return res.json(await this.service.students(req.params.departmentId, req.query));
+            return res.json(
+                await this.service.students(req.params.departmentId, req.query, this.context(req))
+            );
         } catch (error) {
             return next(error);
         }
@@ -30,7 +35,7 @@ class DepartmentController {
     async createDepartment(req, res, next) {
         try {
             validateDepartment(req.body);
-            return res.status(201).json(await this.service.create(req.body));
+            return res.status(201).json(await this.service.create(req.body, this.context(req)));
         } catch (error) {
             return next(error);
         }
@@ -39,7 +44,9 @@ class DepartmentController {
         try {
             validateUuid(req.params.departmentId, "departmentId");
             validateDepartment(req.body, true);
-            return res.json(await this.service.update(req.params.departmentId, req.body));
+            return res.json(
+                await this.service.update(req.params.departmentId, req.body, this.context(req))
+            );
         } catch (error) {
             return next(error);
         }
@@ -47,7 +54,7 @@ class DepartmentController {
     async deleteDepartment(req, res, next) {
         try {
             validateUuid(req.params.departmentId, "departmentId");
-            await this.service.delete(req.params.departmentId);
+            await this.service.delete(req.params.departmentId, this.context(req));
             return res.status(204).send();
         } catch (error) {
             return next(error);
@@ -56,7 +63,7 @@ class DepartmentController {
     async restoreDepartment(req, res, next) {
         try {
             validateUuid(req.params.departmentId, "departmentId");
-            return res.json(await this.service.restore(req.params.departmentId));
+            return res.json(await this.service.restore(req.params.departmentId, this.context(req)));
         } catch (error) {
             return next(error);
         }

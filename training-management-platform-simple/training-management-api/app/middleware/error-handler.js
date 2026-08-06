@@ -1,10 +1,12 @@
 const { AppError } = require("../lib/errors");
+const logger = require("../configs/logger");
 module.exports = (error, req, res, next) => {
     void next;
     let status = error.statusCode || 500;
     let code = error.code || "INTERNAL_SERVER_ERROR";
     let message = error.message || "Unexpected error.";
     let details = error.details || [];
+    const postgresCode = error.parent?.code ?? error.original?.code;
 
     if (error.name === "SequelizeValidationError") {
         status = 400;
@@ -20,8 +22,26 @@ module.exports = (error, req, res, next) => {
         code = "INVALID_JSON";
         message = "Invalid JSON body.";
     } else if (!(error instanceof AppError)) {
-        console.error(error);
         message = "Unexpected server error.";
     }
-    return res.status(status).json({ error: { code, message, details } });
+
+    const metadata = {
+        error,
+        requestId: req.requestId,
+        method: req.method,
+        path: req.originalUrl,
+        statusCode: status,
+        postgresCode,
+        sequelizeErrorName: error.name
+    };
+
+    if (!error.isLogged) {
+        if (status >= 500) {
+            logger.error("Unexpected application error", metadata);
+        } else {
+            logger.warn("Request rejected", metadata);
+        }
+    }
+
+    return res.status(status).json({ error: { code, message, details, requestId: req.requestId } });
 };
