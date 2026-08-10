@@ -18,6 +18,67 @@ Routes are declared in `training-management-api/app/configs/route.config.json`. 
 
 Available APIs are `/api/v1/health`, Department CRUD/restore/student-list routes, and Student CRUD/restore routes. Collection endpoints accept `page` and `pageSize`.
 
+## JWT authentication
+
+`GET /api/v1/health`, `POST /api/v1/auth/register`, and `POST /api/v1/auth/login` are public. Every Department and Student route requires an access token. Add secure development values to the root `.env`:
+
+```env
+JWT_SECRET=replace-with-a-long-random-secret
+JWT_EXPIRES_IN=1h
+```
+
+After running migrations and the admin seeder, obtain a classroom token:
+
+```powershell
+$loginBody = @{
+    email = "admin@nexsales.com"
+    password = "Admin@123"
+} | ConvertTo-Json
+
+$login = Invoke-RestMethod `
+    -Method Post `
+    -Uri "http://localhost:3000/api/v1/auth/login" `
+    -ContentType "application/json" `
+    -Body $loginBody
+
+$headers = @{ Authorization = "Bearer $($login.accessToken)" }
+Invoke-RestMethod "http://localhost:3000/api/v1/students" -Headers $headers
+```
+
+Registration is the normal way to create users:
+
+```powershell
+$registrationBody = @{
+    name = "Amit Shah"
+    email = "amit@example.com"
+    password = "Password@123"
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+    -Method Post `
+    -Uri "http://localhost:3000/api/v1/auth/register" `
+    -ContentType "application/json" `
+    -Body $registrationBody
+```
+
+Registration returns `201 Created`. Email addresses are normalized to lowercase, duplicates return `409 Conflict`, and passwords must contain at least eight characters. The response never contains the password or its hash.
+
+### Roles and authorization
+
+Public registration always creates `role: "user"`, even if the request body contains another role. The classroom admin is created only by the admin seeder.
+
+| Operation                    |          user |   admin |
+| ---------------------------- | ------------: | ------: |
+| Health, register, login      |        Public |  Public |
+| GET Departments and Students |       Allowed | Allowed |
+| POST, PUT, DELETE, restore   | 403 Forbidden | Allowed |
+
+Protected write routes execute middleware in this order: `authenticateToken`, `authorizeAdmin`, request validation, controller. A missing or invalid token returns 401; an authenticated user without the admin role returns 403.
+
+The role is stored in the signed JWT. If an administrator changes a user's database role later, an already-issued token retains its old role until it expires. This is acceptable for this training project; token revocation and role-management APIs are intentionally not implemented.
+
+The seeded password is hashed with bcrypt and is only for classroom testing. Never hard-code production credentials, reuse this password, or commit a real JWT secret. JWT payloads are signed but not encrypted, so they contain only the user ID, email, and role. Refresh tokens, logout blacklisting, and role authorization are intentionally outside this lesson.
+
 ## Logging
 
 The API uses one shared Winston console logger. Set `LOG_LEVEL=debug` locally and `LOG_LEVEL=info` in production. Winston's priority order is `error`, `warn`, `info`, `http`, `verbose`, `debug`, `silly`; the configured level is a cutoff. For example, `info` includes error, warn, and info, while `debug` additionally includes http, verbose, and debug.

@@ -5,6 +5,7 @@ const sequelize = new Sequelize(
 );
 const Department = require("./department").initModel(sequelize);
 const Student = require("./student").initModel(sequelize);
-const models = { Department, Student };
+const User = require("./user").initModel(sequelize);
+const models = { Department, Student, User };
 Object.values(models).forEach((model) => model.associate(models));
 module.exports = { sequelize, Sequelize, ...models };

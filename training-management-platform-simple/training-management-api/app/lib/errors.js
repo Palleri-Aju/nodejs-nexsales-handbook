@@ -21,4 +21,21 @@ class ConflictError extends AppError {
         super(409, "CONFLICT", message);
     }
 }
-module.exports = { AppError, BadRequestError, NotFoundError, ConflictError };
+class UnauthorizedError extends AppError {
+    constructor(message = "Authentication required.") {
+        super(401, "UNAUTHORIZED", message);
+    }
+}
+class ForbiddenError extends AppError {
+    constructor(message = "You do not have permission to perform this action.") {
+        super(403, "FORBIDDEN", message);
+    }
+}
+module.exports = {
+    AppError,
+    BadRequestError,
+    NotFoundError,
+    ConflictError,
+    UnauthorizedError,
+    ForbiddenError
+};
